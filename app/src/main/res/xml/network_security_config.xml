@@ -6,6 +6,7 @@
         <domain includeSubdomains="true">sberbank.ru</domain>
         <trust-anchors>
             <certificates src="system" />
+            <certificates src="@raw/russian_trusted_root_ca" />
             <certificates src="user" />
         </trust-anchors>
     </domain-config>

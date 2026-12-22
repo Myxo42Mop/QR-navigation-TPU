@@ -16,7 +16,7 @@ import java.net.URLDecoder
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
-class CatalogStore(context: Context) {
+class CatalogStore(context: Context, private val session: SessionStore) {
 
     private val appContext = context.applicationContext
     private val http = OkHttpClient.Builder()
@@ -26,7 +26,7 @@ class CatalogStore(context: Context) {
 
     private val materialsDir = File(appContext.filesDir, "materials").apply { mkdirs() }
     private val catalogFile = File(appContext.filesDir, "catalog.json")
-    private val viewedFile = File(appContext.filesDir, "viewed.json")
+    private val legacyViewedFile = File(appContext.filesDir, "viewed.json")
     private val downloadLocks = HashMap<String, Any>()
 
     private val _labs = MutableStateFlow(loadLocalCatalog())
@@ -44,11 +44,16 @@ class CatalogStore(context: Context) {
 
     fun labById(id: String): Lab? = _labs.value.firstOrNull { it.id == id }
 
+    fun refreshViewed() {
+        _viewed.value = loadViewed()
+    }
+
     fun markViewed(id: String) {
+        val account = currentAccountKey() ?: return
         val map = _viewed.value.toMutableMap()
         map[id] = System.currentTimeMillis()
         _viewed.value = map
-        runCatching { viewedFile.writeText(JSONObject(map).toString()) }
+        runCatching { viewedFileFor(account).writeText(JSONObject(map).toString()) }
     }
 
     fun registerUrl(url: String): Lab {
@@ -260,9 +265,27 @@ class CatalogStore(context: Context) {
         parseCatalog(catalogFile.readText())
     }.getOrDefault(emptyList())
 
+    private fun currentAccountKey(): String? =
+        session.login.trim().lowercase().ifEmpty { null }
+
+    private fun viewedFileFor(account: String): File =
+        File(appContext.filesDir, "viewed_${sha1(account).take(16)}.json")
+
     private fun loadViewed(): Map<String, Long> = runCatching {
-        if (!viewedFile.exists()) return emptyMap()
-        val obj = JSONObject(viewedFile.readText())
-        obj.keys().asSequence().associateWith { obj.getLong(it) }
+        val account = currentAccountKey() ?: return emptyMap()
+        val file = viewedFileFor(account)
+        if (!file.exists()) {
+            if (!legacyViewedFile.exists()) return emptyMap()
+            val legacy = readViewed(legacyViewedFile)
+            if (legacy.isNotEmpty()) file.writeText(JSONObject(legacy).toString())
+            legacyViewedFile.delete()
+            return legacy
+        }
+        readViewed(file)
     }.getOrDefault(emptyMap())
+
+    private fun readViewed(file: File): Map<String, Long> {
+        val obj = JSONObject(file.readText())
+        return obj.keys().asSequence().associateWith { obj.getLong(it) }
+    }
 }

@@ -100,7 +100,7 @@ fun ChatContent(
     LaunchedEffect(lab?.id) {
         if (lab != null) {
             messages.clear()
-            messages.addAll(container.chats.load(lab.id))
+            container.chats.clear(lab.id)
         }
     }
 
@@ -209,7 +209,6 @@ fun ChatContent(
                     input = ""
                     val userMessage = ChatMessage("user", text)
                     messages.add(userMessage)
-                    container.chats.append(chatId, userMessage)
                     sending = true
 
                     scope.launch {
@@ -261,7 +260,6 @@ fun ChatContent(
                                 Log.i("GigaChat", "ответ: ${reply.take(400)}")
                                 val assistantMessage = ChatMessage("assistant", reply)
                                 messages.add(assistantMessage)
-                                container.chats.append(chatId, assistantMessage)
                             },
                             onFailure = { e ->
                                 Toast.makeText(

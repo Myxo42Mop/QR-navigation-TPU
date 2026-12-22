@@ -27,6 +27,7 @@ fun QrNavApp(
 
     fun logout() {
         session.logout()
+        container.catalog.refreshViewed()
         navController.navigate("login") {
             popUpTo("main") { inclusive = true }
         }
@@ -61,6 +62,7 @@ fun QrNavApp(
             LoginScreen(
                 container = container,
                 onLoggedIn = {
+                    container.catalog.refreshViewed()
                     val raw = pendingQr.value?.raw
                     pendingQr.value = null
                     navController.navigate("main") {
